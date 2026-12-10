@@ -1,0 +1,10 @@
+* text=auto
+*.s text eol=lf
+*.inc text eol=lf
+*.ld text eol=lf
+*.c text eol=lf
+*.sh text eol=lf
+Makefile text eol=lf
+*.mk text eol=lf
+*.BAT text eol=crlf
+*.ICN binary

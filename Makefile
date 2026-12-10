@@ -1,0 +1,45 @@
+# GNU Make, a native C compiler, GNU ELF binutils and standard shell tools.
+.DEFAULT_GOAL := all
+.NOTPARALLEL:
+SHELL := sh
+-include LOCAL.mk
+CROSS ?=
+AS = $(CROSS)as
+LD = $(CROSS)ld
+OBJCOPY = $(CROSS)objcopy
+NM = $(CROSS)nm
+OBJDUMP = $(CROSS)objdump
+ifeq ($(origin CC),default)
+CC = gcc
+endif
+CFLAGS ?= -O2 -Wall -Wextra -std=c99
+# A native .exe suffix also works on Unix hosts.
+HOST = BUILD/ne.exe
+S = SRC/SHELL
+.PHONY: all audit check setup output clean test preflight _build _audit _setup
+all audit check setup output test preflight clean:
+	+@sh TOOLS/build.sh "$@" "$(MAKE)"
+_setup:
+	@mkdir -p BUILD BIN
+	"$(CC)" $(CFLAGS) -o $(HOST) TOOLS/ne.c
+	"$(AS)" --version
+	"$(LD)" -V
+	"$(OBJCOPY)" --version
+	"$(NM)" --version
+	"$(OBJDUMP)" --version
+	@printf '.code16\n.arch i8086\nnop\n' > BUILD/probe.s
+	"$(AS)" --32 --divide -o BUILD/probe.o BUILD/probe.s
+	"$(LD)" -m elf_i386 -T $(S)/shell.ld --no-check-sections -o BUILD/probe.elf BUILD/probe.o
+_build: _setup
+	"$(AS)" --32 --divide -I $(S) -o BUILD/shell.o $(S)/nowshl.s
+	"$(LD)" -m elf_i386 --no-check-sections -T $(S)/shell.ld -o BUILD/shell.elf BUILD/shell.o
+	"$(OBJCOPY)" -O binary -j .text BUILD/shell.elf BUILD/code.bin
+	"$(OBJCOPY)" -O binary -j .data BUILD/shell.elf BUILD/data.bin
+	"$(NM)" -n BUILD/shell.elf > BUILD/symbols.txt
+	"$(OBJDUMP)" -D -b binary -m i8086 -M intel BUILD/code.bin > BUILD/disassembly.txt
+	"$(AS)" --32 -o BUILD/menu.o $(S)/menu.s
+	"$(OBJCOPY)" -O binary -j .data BUILD/menu.o BUILD/menu.bin
+	./$(HOST) emit BUILD/code.bin BUILD/data.bin BUILD/symbols.txt BUILD/menu.bin $(S)/NOWSHELL16.ICN $(S)/NOWSHELL16.TXT BIN/NOWSHL.EXE
+	sha256sum BIN/NOWSHL.EXE
+_audit:
+	./$(HOST) audit BIN/NOWSHL.EXE $(S)/NOWSHELL16.ICN BUILD/menu.bin $(S)/NOWSHELL16.TXT
