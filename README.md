@@ -12,10 +12,6 @@ A **4 KiB** native file manager and replacement shell for Windows 1.01,
 
 See [README.TXT](README.TXT) for installation, keyboard controls, WIN.INI
 examples and known limitations. See [DOCS/BUILD.md](DOCS/BUILD.md) for
-source builds. No external executable packer or Python is required.
-
-Windows 1/2/3 were exercised at 750 cycles in DOSBox-X. The Windows 2/3
-filesystem checks passed; Windows 1 audit completion and Windows 3
-visual qualification remain incomplete. Brief tagging redraw is expected.
+source builds. 
 
 [Downloads and releases](https://github.com/techdistractions/NowShell/releases)
