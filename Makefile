@@ -17,6 +17,7 @@ CFLAGS ?= -O2 -Wall -Wextra -std=c99
 HOST = BUILD/ne.exe
 PACK_LIMIT = 4096
 PACK_OUT = BIN/NOWSHL.EXE
+NATIVE_OUT = BIN/NOWSHLB.EXE
 S = SRC/SHELL
 .PHONY: all audit check setup output clean test preflight _build _audit _setup
 all audit check setup output test preflight clean:
@@ -53,8 +54,10 @@ _build: _setup
 	"$(NM)" -n BUILD/stub.elf > BUILD/stub.sym
 	./BUILD/packemit.exe BUILD/RAW.EXE BUILD/stub.bin BUILD/stub.sym $(PACK_OUT)
 	./BUILD/cpucheck.exe BUILD/RAW.EXE $(PACK_OUT)
-	sha256sum $(PACK_OUT)
+	cp BUILD/RAW.EXE $(NATIVE_OUT)
+	sha256sum $(PACK_OUT) $(NATIVE_OUT)
 _audit:
+	cmp BUILD/RAW.EXE $(NATIVE_OUT)
 	./$(HOST) audit BUILD/RAW.EXE $(S)/NOWSHELL16.ICN BUILD/menu.bin $(S)/NOWSHELL16.TXT
 	./BUILD/cpucheck.exe BUILD/RAW.EXE $(PACK_OUT)
 

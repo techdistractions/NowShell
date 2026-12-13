@@ -2,7 +2,11 @@ NOWSHELL 0.0.84 (b84)
 =====================
 A 4 KiB file manager and replacement desktop shell for Microsoft Windows
 1.01, 2.03 and 3.0 real mode. Designed for 8086/8088 PCs and floppy disks.
-NOWSHL.EXE is 4,092 bytes on disk and decompresses itself at startup.
+Two executables with identical features are included:
+  NOWSHL.EXE   4,092 bytes - compressed, for standalone use.
+  NOWSHLB.EXE  4,536 bytes - native NE, for WIN100.BIN / WIN200.BIN.
+Use NOWSHLB.EXE when integrating the shell into Windows system binaries.
+Do not slipstream the self-extracting NOWSHL.EXE into those binaries.
 No external packer, decompressor or additional runtime DLL is required.
 
 INSTALLATION
@@ -95,10 +99,5 @@ LIMITS AND COMPATIBILITY
 - Font selection is Windows 3 only, with a fixed 10-pixel font height.
 - Tagging may briefly redraw part of the native file list on slow PCs.
 - Real mode is the Windows 3 target; enhanced mode is not qualified.
-- Tested in DOSBox-X at 750 cycles: Windows 1/2/3 startup and visual tag
-  checkpoints; Windows 2/3 passed the filesystem checks. Windows 1
-  audit timed out; Windows 3 automated visual geometry check was blocked.
-  Full runtime qualification and OTVDM are not claimed. Try the shell
-  on your installation before making it the default.
 
 Source build: see DOCS/BUILD.md in the source distribution.

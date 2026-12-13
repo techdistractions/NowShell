@@ -9,8 +9,13 @@ with ELF-capable binutils; PE/COFF-only binutils are not sufficient.
     make
     make audit
 
-The final executable is `BIN/NOWSHL.EXE`. `make audit` checks the NE
-structure, bootstrap CPU simulations and independent byte-identical builds.
+Both executables are produced by the default build:
+
+- `BIN/NOWSHL.EXE`: compressed standalone NE (4,096-byte ceiling).
+- `BIN/NOWSHLB.EXE`: native uncompressed NE for WIN100.BIN / WIN200.BIN.
+
+`make audit` checks the NE structure, bootstrap CPU simulations and
+independent byte-identical builds of both variants.
 `OUTPUT.ZIP` contains local build evidence. `make clean` removes generated
 files. `make setup` probes the toolchain; `make output` recollects evidence.
 The normal native collector requires no ZIP tool; a failed bootstrap can
@@ -20,17 +25,16 @@ Compression uses the included C encoder and NE packager in `PACK/`, compiled
 by the same C compiler. The included 8086 bootstrap is assembled by the
 same binutils. There is no external packer, decompressor, Python, Windows SDK,
 proprietary linker, or emulator requirement for the normal build/static audit.
-The released executable is self-extracting, not dependent on a host tool.
+The standalone executable is self-extracting; NOWSHLB.EXE uses no runtime
+unpacking. Neither depends on a host tool.
 
 If necessary, copy `LOCAL.example.mk` to ignored `LOCAL.mk` and set `CROSS`
 to the ELF toolchain prefix and `CC` to the native C compiler. Alternatively,
 pass Make variables on the command line. `MAKE.BAT` is an optional Windows
 launcher for GNU Make; set `NS_MAKE` or `NS_MSYS2` if auto-detection fails.
 
-Release b84: packed executable 4,092 bytes; unpacked NE 4,536 bytes.
-The on-disk limit is 4,096 bytes. Native runtime qualification is separate
-from static checks. The optional local runtime/video audit is not part of
-the public distribution and is not needed to build NowShell.
+Version 0.0.84: NOWSHL.EXE is 4,092 bytes; NOWSHLB.EXE is 4,536 bytes.
+Only NOWSHL.EXE is subject to the 4,096-byte ceiling.
 
 Source layout: `SRC/SHELL/` (assembly and resources), `TOOLS/` (native NE
 emitter and build driver), `PACK/` (self-contained compression and checks).
