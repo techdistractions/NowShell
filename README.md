@@ -15,7 +15,9 @@ into Windows system binaries, not the self-extracting NOWSHL.EXE.
 
 - Browse drives, directories and files; launch applications.
 - Copy, move, rename, delete, mkdir and rmdir; tag multiple files for copy/delete.
-- Built-in text editor, file filters, details view and WIN.INI program shortcuts.
+- Built-in text editor with clipboard support
+- Configurable File filters (in win.ini), file size view option
+- Configurable Program Shortcuts (in win.ini) for quick launching of favourite apps
 - Clock, free memory and disk statistics, in a native Windows interface.
 
 See [README.TXT](README.TXT) for installation, keyboard controls and WIN.INI
