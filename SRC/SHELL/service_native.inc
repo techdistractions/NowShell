@@ -8,9 +8,9 @@ native_start:
  mov byte ptr [bx],3
  mov byte ptr [bx+16],6
  mov byte ptr [bx+22],offset native_class_data
- mov byte ptr [bx+2],offset dlgproc
+ mov word ptr [bx+2],offset dlgproc
  mov [bx+4],cs
- mov ax,[inst]
+ mov ax,[bp+S_inst]
  mov [bx+10],ax
  mov [bx+24],ds
  .if SMALL_ICON
@@ -18,57 +18,52 @@ native_start:
  zero
  inc ax
  push ax
- api 2,174 /* LoadIcon: application instance, ordinal resource 1 */
+ api 2,174,1 /* LoadIcon: application instance, ordinal resource 1 */
  mov [native_wc+12],ax
  .endif
  ptr native_wc
- api 2,57
+ api 2,57,1
  or ax,ax
- jnz native_registered
- ret
+ jz native_start_ret
 native_registered:
- push word ptr [inst]
+ push word ptr [bp+S_inst]
  zero
  inc ax
  push ax
- api 2,150 /* LoadMenu */
+ api 2,150,1 /* LoadMenu */
  or ax,ax
  jz native_start_ret
  xchg ax,bx
 
  call lean_menus_init
  call native_create_parent
- mov [main],ax
+ mov [bp+S_main],ax
  or ax,ax
  jz native_start_ret
 
  /* Show the native parent before measuring its tiled client. */
  mov dx,1
  call show_window
- push word ptr [main]
+ push word ptr [bp+S_main]
  ptr native_rect
- api 2,33 /* GetClientRect */
- mov bx,offset native_rect+4
- mov ax,[bx]
- mov dx,[bx+2]
+ api 2,33,1 /* GetClientRect */
+ mov ax,[bp+S_native_rect+4]
+ mov dx,[bp+S_native_rect+6]
  call native_check_rect
  jae native_height_ok
- mov word ptr [bx],400
- mov word ptr [bx+2],132
+ mov word ptr [bp+S_native_rect+4],400
+ mov word ptr [bp+S_native_rect+6],132
 native_height_ok:
  mov si,offset native_children
- mov di,6
+ mov di,12
 
 native_child_loop:
  call native_create
  or ax,ax
  jz native_start_ret
- /* Child IDs are the final byte of each ten-byte record. */
- xor bx,bx
- mov bl,byte ptr cs:[si-1]
- shl bx,1
- mov [bx+native_handles],ax
- cmp di,3
+ /* Dense handles in reverse creation order; DI is remaining count. */
+ mov [di+native_handles-2],ax
+ cmp di,6
  ja native_child_next
  mov dx,offset run_text
  je native_edit_text
@@ -77,33 +72,32 @@ native_edit_text:
  call native_set_text
 native_child_next:
  dec di
+ dec di
  jnz native_child_loop
 
  call font_init
- mov ax,[main]
+ mov ax,[bp+S_main]
 native_start_ret:
  ret
 native_create_parent:
  ptr native_class_data
  ptr caption
  p 0x00cf
- zero
+ cwd
+ push dx
  mov al,8
  push ax
- zero
+ push dx
  p 540
  p 180
- zero
+ push dx
  push bx
- push word ptr [inst]
- push ax
- push ax
- jmp native_create_call
+ jmp native_create_finish
 native_create:
  push ds
- xor ax,ax
  .byte 0x2e
  lodsb
+ cbw
  push ax
  xor ax,ax
  push ax
@@ -117,8 +111,8 @@ native_create:
  /* Compact signed geometry: negative values are relative to client edge.
     These pushes are in the CreateWindow caller itself, not a near helper. */
 native_geometry:
- mov bx,[native_rect+4]
- mov dx,[native_rect+6]
+ mov bx,[bp+S_native_rect+4]
+ mov dx,[bp+S_native_rect+6]
  mov cx,4
 native_geom_arg:
  .byte 0x2e
@@ -131,23 +125,25 @@ native_geom_push:
  push ax
  xchg bx,dx
  loop native_geom_arg
- cmp byte ptr [valid_list],2
+ cmp byte ptr [bp+S_valid_list],2
  je native_move_args
- push word ptr [main]
+ push word ptr [bp+S_main]
  xor ax,ax
  .byte 0x2e
  lodsb
  push ax
- push word ptr [inst]
- zero
- push ax
+native_create_finish:
+ push word ptr [bp+S_inst]
+ cwd
+ push dx
+ push dx
 native_create_call:
- api 2,41 /* CreateWindow */
+ api 2,41,1 /* CreateWindow */
  ret
 native_move_args:
  inc si
  p 1
- api 2,56 /* MoveWindow, only after completed population */
+ api 2,56,1 /* MoveWindow, only after completed population */
  ret
 native_resize:
  cmp byte ptr [valid_list],1
@@ -156,18 +152,20 @@ native_resize:
  je native_resize_done
  mov ax,[bp+6] /* lParam low word = client width */
  mov dx,[bp+8] /* lParam high word = client height */
+ mov bp,offset state_page
  call native_check_rect
  jb native_resize_done
- mov [native_rect+4],ax
- mov [native_rect+6],dx
- inc byte ptr [valid_list]
+ mov [bp+S_native_rect+4],ax
+ mov [bp+S_native_rect+6],dx
+ inc byte ptr [bp+S_valid_list]
  mov si,offset native_children
- mov di,6
+ mov di,12
 native_move_loop:
  call native_move_one
  dec di
+ dec di
  jnz native_move_loop
- dec byte ptr [valid_list]
+ dec byte ptr [bp+S_valid_list]
 native_resize_done:
  jmp false /* native default processing */
 native_check_rect:
@@ -177,11 +175,8 @@ native_check_rect:
 native_rect_ret:
  ret
 native_move_one:
- mov al,byte ptr cs:[si+9]
- cbw
+ push word ptr [di+native_handles-2]
  add si,5
- call get_item
- push ax
  jmp native_geometry
 native_children:
  .byte native_static
@@ -207,12 +202,10 @@ native_children:
    Keep original key strings immutable for lookup, and use offsets as IDs.
    Win1 removes ampersands from scratch labels; Win2+ keeps them. */
 lean_menus_init:
- push bp
  push bx
- api 1,3 /* GetVersion: AL major */
- mov [font_version],al
- cmp al,2
- sbb bp,bp /* -1 Win1; 0 Win2+ */
+ api 1,3,1 /* GetVersion: AL major */
+ mov [bp+S_font_version],al
+ 
  pop bx
  mov si,offset lean_keys
  mov ax,3
@@ -221,15 +214,14 @@ lean_menus_init:
  mov ax,1
  call lean_enum
  .if LEAN_UX == 63
- mov [view_menu],di
+ mov [bp+S_view_menu],di
  .endif
- pop bp
  ret
 lean_enum:
  push bx /* save root for caller */
  push bx
  push ax
- api 2,159 /* GetSubMenu */
+ api 2,159,1 /* GetSubMenu */
  xchg ax,di
  or di,di
  jz lean_menus_done
@@ -253,14 +245,14 @@ lean_label:
  lodsb
  cmp al,'&'
  jne lean_label_char
- or bp,bp
- jnz lean_label
+ cmp byte ptr [bp+S_font_version],2
+ jb lean_label
 lean_label_char:
  mov [bx],al
  inc bx
  or al,al
  jnz lean_label
- api 2,153 /* ChangeMenu */
+ api 2,153,1 /* ChangeMenu */
  or ax,ax
  jnz lean_next_key
 lean_menus_done:
@@ -284,7 +276,7 @@ lean_profile_args:
  push ds
  push si
  push cx
- api 1,58
+ api 1,58,1
  ret
 
 .include "service_font.inc"

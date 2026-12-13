@@ -13,8 +13,8 @@ edit_load_selected:
  .endif
  .if ROUNDTRIP_EDIT
  xor ax,ax
- mov [preview_pos],ax
- mov [preview_pos+2],ax
+ mov [bp+S_preview_pos],ax
+ mov [bp+S_preview_pos+2],ax
  call preview_read
  .else
  call open_source
@@ -30,7 +30,7 @@ edit_load_selected:
  xchg ax,cx
  cmp cx,8191
  .if ROUNDTRIP_EDIT
- jae preview_load
+ jae preview_full
  .else
  jae edit_fail
  .endif
@@ -86,11 +86,11 @@ edit_loaded:
  mov [line_end],si
  /* Existing sorted browser listbox: explicit LB_INSERTSTRING bypasses
     sorting, unlike LB_ADDSTRING. Browser sorting stays unchanged. */
- mov byte ptr [mode],20
+ mov byte ptr [bp+S_mode],20
  mov word ptr [line_index],-1
  mov word ptr [line_count],0
  mov byte ptr [line_bad],1
- mov ax,0x405 /* LB_RESETCONTENT */
+ mov al,0x5 /* LB_RESETCONTENT */
  xor bx,bx
  xor dx,dx
  call list_message
@@ -113,7 +113,7 @@ line_add:
  mov byte ptr [si],0
  mov bx,[line_count]
  mov dx,di
- mov ax,0x402 /* LB_INSERTSTRING */
+ mov al,0x2 /* LB_INSERTSTRING */
  call list_message
  cmp ax,[line_count]
  jne edit_fail
@@ -134,7 +134,7 @@ line_select:
  jne edit_fail
  cmp word ptr [line_index],-1
  jne edit_fail /* apply current line before selecting another */
- mov ax,0x409
+ mov al,0x9
  xor bx,bx
  xor dx,dx
  call list_message
@@ -142,7 +142,7 @@ line_select:
  js edit_fail
  mov [line_index],ax
  mov bx,ax
- mov ax,0x40a
+ mov al,0xa
  mov dx,offset input
  call list_message
  or ax,ax
@@ -176,14 +176,14 @@ line_check:
  jmp line_check
 line_insert:
  mov bx,[line_index]
- mov ax,0x402
+ mov al,0x2
  mov dx,offset input
  call list_message
  cmp ax,[line_index]
  jne line_broken
  mov bx,[line_index]
  inc bx
- mov ax,0x403 /* delete old line AFTER inserting replacement */
+ mov al,0x3 /* delete old line AFTER inserting replacement */
  xor dx,dx
  call list_message
  cmp ax,[line_count]
@@ -205,11 +205,11 @@ line_broken:
  jne edit_fail
  .endif
  .if ROUNDTRIP_EDIT
- mov byte ptr [mode],20
+ mov byte ptr [bp+S_mode],20
  .endif
 edit_show:
  .if !ROUNDTRIP_EDIT
- mov byte ptr [mode],20
+ mov byte ptr [bp+S_mode],20
  .endif
  .if TINY_EDIT
  mov dx,5
@@ -228,7 +228,7 @@ edit_show:
  mov dx,offset source
  .if MARKED_DEST
  /* Mark read-only pages without the redundant command row. */
- cmp byte ptr [mode],20
+ cmp byte ptr [bp+S_mode],20
  je lean_editor_header
  mov si,dx
  call copy_input_z
@@ -241,7 +241,7 @@ lean_editor_header:
  call set_header
  .if ROUNDTRIP_EDIT
  /* Save/Next/Exit are consecutive five-byte ASCIIZ strings. */
- mov al,[mode]
+ mov al,[bp+S_mode]
  mov ah,5
  mul ah
  add ax,offset save_button-100
@@ -252,7 +252,7 @@ lean_editor_header:
  call set_button
  mov dx,offset edit_label
  .if ROUNDTRIP_EDIT
- cmp byte ptr [mode],20
+ cmp byte ptr [bp+S_mode],20
  je editor_label_ready
  mov dx,offset preview_label
 editor_label_ready:
@@ -260,7 +260,7 @@ editor_label_ready:
  call set_label
  .endif /* !MARKED_DEST */
  .if ROUNDTRIP_EDIT
- mov ax,[preview_hwnd]
+ mov ax,[bp+S_preview_hwnd]
  jmp set_focus
  .else
  mov ax,9
@@ -279,6 +279,22 @@ edit_visibility:
  /* One table-driven visibility walk for both browsers and their footers. */
  /* The two callers do not consume SI/DI after this service; the
     outer Win16 callback epilogue already restores them. */
+ .if WIN1_FIX == 6
+ /* Dense handle array: preview, command edit, label, status, list, header. */
+ push dx
+ mov ax,[bp+S_preview_hwnd]
+ call show_window
+ pop di
+ xor di,5
+ mov si,offset native_handles+2
+browser_visibility:
+ lodsw
+ mov dx,di
+ call show_window
+ cmp si,offset native_handles+10
+ jb browser_visibility
+ ret
+ .else
  push dx
  mov ax,9
  call show_item
@@ -305,6 +321,7 @@ browser_controls:
  .endif
  .else
  .byte 7,30,6,29,4,0
+ .endif
  .endif
  .else
  push dx
@@ -355,12 +372,12 @@ editor_right_show:
  .endif
 edit_back:
  .if ROUNDTRIP_EDIT
- cmp byte ptr [mode],20
+ cmp byte ptr [bp+S_mode],20
  jne edit_close
  .endif
  mov dx,offset discard_text
  call confirm_caption
- cmp ax,6
+ cmp al,6
  jne edit_ret
 edit_close:
  .if !LINE_EDIT
@@ -388,11 +405,10 @@ edit_close:
  jmp refresh
 edit_save:
  .if ROUNDTRIP_EDIT
- cmp byte ptr [mode],20
+ cmp byte ptr [bp+S_mode],20
  jne edit_fail /* Never save any part of a large file. */
  .endif
- call restore
- jc edit_fail
+ call require_restore
  .if TINY_EDIT
  mov dx,offset source
  mov ax,0x4300
@@ -411,7 +427,7 @@ edit_save:
 line_save_loop:
  push si
  mov bx,si
- mov ax,0x40a
+ mov al,0xa
  mov dx,offset input
  call list_message
  pop si
@@ -442,7 +458,7 @@ line_save_done:
  cmp ax,8191
  jae edit_fail
  .endif
- mov [edit_length],ax
+ mov [bp+S_edit_length],ax
  /* Copy pipeline creates a new temp, never clobbers existing files. */
  mov si,offset temp_name
  .if MENU_SERVICE || (DOS_MASK & 16)
@@ -452,7 +468,7 @@ line_save_done:
  call copy_z
  .endif
  .if DOS_MASK & (1|8)
- or word ptr [src_handle],-1
+ mov si,-1
  .endif
  jmp copy_create
  .if ROUNDTRIP_EDIT
@@ -461,11 +477,10 @@ line_save_done:
    mode 22 is the final page. Reserve two bytes and avoid splitting CRLF. */
 preview_next:
  .if !MARKED_DEST
- cmp byte ptr [mode],22
+ cmp byte ptr [bp+S_mode],22
  je edit_close
  .endif
- call restore
- jc edit_fail
+ call require_restore
  call preview_read
  jc edit_fail
  xchg ax,cx
@@ -473,17 +488,18 @@ preview_load:
  mov al,22
  cmp cx,8191
  jb preview_size
+preview_full:
+ mov al,21
  mov cx,8190
  cmp byte ptr [buffer+8189],13
  jne preview_count
  dec cx
 preview_count:
- add [preview_pos],cx
- adc word ptr [preview_pos+2],0
- dec ax
+ add [bp+S_preview_pos],cx
+ adc word ptr [bp+S_preview_pos+2],0
 preview_size:
 preview_text:
- mov [mode],al
+ mov [bp+S_mode],al
  call editor_set_count
  jmp edit_show
 editor_set_count:
@@ -491,7 +507,7 @@ editor_set_count:
  mov byte ptr [bx+buffer],0
 editor_set_buffer:
  .if WIN1_FIX == 6
- mov ax,[preview_hwnd]
+ mov ax,[bp+S_preview_hwnd]
  mov dx,offset buffer
  jmp native_set_text
  .else
@@ -504,8 +520,8 @@ preview_read:
  call open_source
  jc preview_read_done
  xchg ax,bx
- mov dx,[preview_pos]
- mov cx,[preview_pos+2]
+ mov dx,[bp+S_preview_pos]
+ mov cx,[bp+S_preview_pos+2]
  mov ax,0x4200
  int 0x21
  jnc read_close

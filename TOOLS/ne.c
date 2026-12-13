@@ -7,7 +7,9 @@
 #include <stdint.h>
 
 #define CAP 65536u
+#ifndef LIMIT
 #define LIMIT 4096u
+#endif
 #define NE 68u
 #define REQUIRE(x) do { if (!(x)) fail(#x); } while (0)
 typedef struct { unsigned char b[CAP]; size_t n; } Buf;
@@ -43,10 +45,34 @@ static void iconcheck(const Buf *b,const char *glyph) {
         for(j=0;j<16;j++){ unsigned mask=1u<<(15-j); REQUIRE(row[j]==((a&mask)?'.':(x&mask)?'W':'#')); }
     } REQUIRE(fgets(row,sizeof row,f)==NULL); fclose(f);
 }
+/* The compact action state shares SS with DS. Check the assembled offset
+ * constants against linked addresses, including signed API displacements. */
+static void statecheck(const char *path) {
+    struct Sym { char name[128]; unsigned long addr; char kind; };
+    static struct Sym sym[2048];
+    FILE *f=fopen(path,"r"); char line[256],name[128],target[128],kind;
+    unsigned long addr,base=0; size_t n=0,i,j,checks=0; int found=0,delta;
+    REQUIRE(f!=NULL);
+    while(fgets(line,sizeof line,f)) if(sscanf(line,"%lx %c %127s",&addr,&kind,name)==3) {
+        REQUIRE(n<sizeof sym/sizeof *sym); strcpy(sym[n].name,name); sym[n].addr=addr; sym[n++].kind=kind;
+        if(!strcmp(name,"state_page")){base=addr;found=1;}
+    }
+    REQUIRE(!ferror(f)); fclose(f); REQUIRE(found);
+    for(i=0;i<n;i++) if(!strncmp(sym[i].name,"S_",2)) {
+        REQUIRE(sym[i].kind=='a'||sym[i].kind=='A');
+        delta=(int)(sym[i].addr&65535u); if(delta>=32768) delta-=65536;
+        REQUIRE(delta>=-128 && delta<=127);
+        if(!strncmp(sym[i].name,"S_api_",6)) snprintf(target,sizeof target,"api_slot_%s",sym[i].name+6);
+        else snprintf(target,sizeof target,"%s",sym[i].name+2);
+        for(j=0;j<n;j++) if(!strcmp(sym[j].name,target)) break;
+        REQUIRE(j<n && (long)sym[j].addr==(long)base+delta); checks++;
+    }
+    REQUIRE(checks==56); printf("PASS: %zu linked action-state offsets (signed 8-bit).\n",checks);
+}
 static void emit(const char **v) {
     static Buf code,data,menu,icon,out; static Fix fix[CAP/5]; static unsigned char symbols[CAP];
     size_t i,j,count=0,seen=0,st,rs[2],at; unsigned m,o,mark; char line[256],name[128],kind; unsigned long addr; FILE *f;
-    load(&code,v[0]); load(&data,v[1]); load(&menu,v[3]); load(&icon,v[4]); iconcheck(&icon,v[5]);
+    statecheck(v[2]); load(&code,v[0]); load(&data,v[1]); load(&menu,v[3]); load(&icon,v[4]); iconcheck(&icon,v[5]);
     REQUIRE(code.n>0 && data.n>0 && code.n<65536 && data.n<65536 && menu.n>0);
     f=fopen(v[2],"r"); if(!f) fail(v[2]);
     while(fgets(line,sizeof line,f)) if(sscanf(line,"%lx %c %127s",&addr,&kind,name)==3 && !strncmp(name,"api_site_",9)) {
@@ -79,7 +105,7 @@ static void emit(const char **v) {
     align(&out); at=out.n; i=data.n; while(i&&data.b[i-1]==0) i--; append(&out,data.b,i); byte(&out,0);
     pw(&out,st+8,(unsigned)(at/2)); pw(&out,st+10,(unsigned)(i+1)); pw(&out,st+12,0x0c51); pw(&out,st+14,(unsigned)data.n);
     for(i=0;i<2;i++){ Buf *b=i?&menu:&icon; align(&out); at=out.n; append(&out,b->b,b->n); align(&out); pw(&out,rs[i],(unsigned)(at/2)); pw(&out,rs[i]+2,(unsigned)((out.n-at)/2)); }
-    pw(&out,2,(unsigned)(out.n%512)); pw(&out,4,(unsigned)((out.n+511)/512)); REQUIRE(out.n<=LIMIT); save(&out,v[6]);
+    pw(&out,2,(unsigned)(out.n%512)); pw(&out,4,(unsigned)((out.n+511)/512)); if(out.n>LIMIT) fprintf(stderr,"NE candidate: %zu bytes; exceeds %u-byte limit by %zu bytes\n",out.n,LIMIT,out.n-LIMIT); REQUIRE(out.n<=LIMIT); save(&out,v[6]);
     printf("NE: %zu bytes, %zu code, %zu stored data, %zu allocated data, %zu import fixups, %zu bytes free\n",out.n,code.n,(size_t)w(out.b,st+10),data.n,count,LIMIT-out.n);
 }
 static int contains(const unsigned char *b,size_t n,const unsigned char *p,size_t k) { size_t i; for(i=0;i+k<=n;i++) if(!memcmp(b+i,p,k)) return 1; return 0; }
@@ -106,6 +132,18 @@ static unsigned audit_resolver(const unsigned char *cs,size_t cn,const unsigned 
     for(j=0;j+4<=cn;j++) if(cs[j]==0xff && cs[j+1]==0x1e) {
         unsigned p=w(cs,j+2); if(p>=slot && p<gd+8) { REQUIRE((p-slot)%4==0); refs[(p-slot)/4]++; }
     }
+    /* State-page base immediately follows the 29 contiguous slots. */
+    { unsigned base=slot+116,compact=0,base_loads=0;
+      for(j=0;j+3<=cn;j++) {
+          if(cs[j]==0xbd && w(cs,j+1)==base) base_loads++;
+          if(cs[j]==0xff && cs[j+1]==0x5e) {
+              int off=(int)cs[j+2]; if(off>=128) off-=256;
+              if(off>=-116 && off<=-4 && off%4==0) { refs[(116+off)/4]++; compact++; }
+          }
+      }
+      REQUIRE(compact==27 && base_loads==4);
+      puts("PASS: 27 compact API references and four action-state entry points.");
+    }
     for(i=0;i<29;i++) REQUIRE(refs[i]>0);
     REQUIRE(contains(ds,dn,(const unsigned char*)"NowShell\0Font",14));
     puts("PASS: dynamic import ordinal tables, 29 far-pointer slots, optional font key.");
@@ -121,9 +159,20 @@ static void audit(const char **v) {
     st=n+w(b.b,n+34); REQUIRE(st+16<=b.n); co=2u*w(b.b,st); cn=w(b.b,st+2); doff=2u*w(b.b,st+8); dn=w(b.b,st+10);
     REQUIRE(co+cn+2<=doff && doff+dn<=b.n && dn>=16 && w(b.b,st+4)==0x1d70 && w(b.b,st+6)==cn && w(b.b,st+12)==0x0c51 && w(b.b,st+14)==20480);
     cs=b.b+co; ds=b.b+doff; REQUIRE(!memcmp(ds,"\0\0\0\0\5\0\0\0\0\0\0\0\0\0\0\0",16));
-    for(i=0;i+6<=cn;i++) if(cs[i]==0xbe && !memcmp(cs+i+3,"\xbf\x06\0",3)) { if(hits) REQUIRE(table==w(cs,i+1)); table=w(cs,i+1); hits++; }
+    /* The mov SI / mov DI signature also occurs in a file prompt; require
+       a fully valid native control table before counting either reference. */
+    for(i=0;i+6<=cn;i++) if(cs[i]==0xbe && !memcmp(cs+i+3,"\xbf\x0c\0",3)) {
+        unsigned candidate=w(cs,i+1); size_t k;
+        if(candidate+60>cn) continue;
+        for(k=0;k<6;k++) {
+            size_t c=cs[candidate+10*k];
+            if(c+strlen(classes[k])+1>dn || memcmp(ds+c,classes[k],strlen(classes[k])+1) || cs[candidate+10*k+9]!=ids[k]) break;
+        }
+        if(k!=6) continue;
+        if(hits) REQUIRE(table==candidate);
+        table=candidate; hits++;
+    }
     REQUIRE(hits==2 && table+60<=cn);
-    for(i=0;i<6;i++){ size_t c=cs[table+10*i]; REQUIRE(c+strlen(classes[i])+1<=dn && !memcmp(ds+c,classes[i],strlen(classes[i])+1) && cs[table+10*i+9]==ids[i]); }
     p=co+cn; count=w(b.b,p); REQUIRE(count==5 && p+2+8*count<=doff); p+=2;
     for(i=0;i<count;i++,p+=8){ j=w(b.b,p+2); m=w(b.b,p+4); o=w(b.b,p+6); REQUIRE(b.b[p]==3 && b.b[p+1]==1 && j>0 && j+3<cn && !seen[j] && cs[j-1]==0x9a && w(cs,j)==65535 && w(cs,j+2)==0 && valid(m,o)); seen[j]=1; }
     for(i=0;i+4<cn;i++) if(cs[i]==0x9a && w(cs,i+1)==65535 && w(cs,i+3)==0) REQUIRE(seen[i+1]);
@@ -133,11 +182,19 @@ static void audit(const char **v) {
     REQUIRE(w(b.b,p)==0);
     REQUIRE(contains(ds,dn,(const unsigned char*)"NowShell.Run",13) && contains(ds,dn,(const unsigned char*)"NowShell.Filters",17));
     REQUIRE(contains(cs,cn,(const unsigned char*)"\xbe\0\x48\xb8\x03\0",6) && contains(cs,cn,(const unsigned char*)"\xbe\0\x4c\xb8\x01\0",6));
-    REQUIRE(contains(cs,cn,(const unsigned char*)"\x3c\x02\x19\xed",4) && contains(cs,cn,(const unsigned char*)"\xac\x3c\x26",3));
+    REQUIRE(contains(cs,cn,(const unsigned char*)"\x80\x7e\x2f\x02",4) && contains(cs,cn,(const unsigned char*)"\xac\x3c\x26",3));
     REQUIRE(contains(cs,cn,(const unsigned char*)"\xf6\xc4\x04",3));
-    hits=0; for(i=0;i+21<=cn;i++) if(cs[i]==0x80 && cs[i+1]==0x36 && cs[i+4]==8 && cs[i+5]==0xff && cs[i+6]==0x36 && !memcmp(cs+i+9,"\xb8\x13\0\x50\xa0",5) && cs[i+16]==0x50 && !memcmp(cs+i+17,"\xff\x1e",2) && w(cs,i+19)==checkmenu && w(cs,i+2)==w(cs,i+14)) {
-        unsigned char flag[]={0xf6,0x06,cs[i+2],cs[i+3],8}, view[]={0x89,0x3e,cs[i+7],cs[i+8]}; REQUIRE(contains(cs,cn,flag,sizeof flag)&&contains(cs,cn,view,sizeof view)); hits++;
+    /* Details XOR, menu handle and check flag all reference the compact page. */
+    hits=0; for(i=0;i+18<=cn;i++) if(cs[i]==0x80 && cs[i+1]==0x76 && cs[i+3]==8 && cs[i+4]==0xff && cs[i+5]==0x76 && !memcmp(cs+i+7,"\xb8\x13\0\x50\x8a\x46",6) && cs[i+13]==cs[i+2] && cs[i+14]==0x50 && !memcmp(cs+i+15,"\xff\x5e",2) && cs[i+17]==(unsigned char)(-36)) {
+        unsigned char flag[]={0xf6,0x46,cs[i+2],8}, view[]={0x89,0x7e,cs[i+6]}; REQUIRE(cs[i+2]==58 && cs[i+6]==45 && contains(cs,cn,flag,sizeof flag)&&contains(cs,cn,view,sizeof view)); hits++;
     } REQUIRE(hits==1);
+    /* Dense HWNDs: reversed creation index and same-index resize push. */
+    { unsigned base=checkmenu+36, addr=base+33-2;
+      unsigned char store[]={0x89,0x85,(unsigned char)addr,(unsigned char)(addr>>8)};
+      unsigned char loadh[]={0xff,0xb5,(unsigned char)addr,(unsigned char)(addr>>8)};
+      REQUIRE(contains(cs,cn,store,sizeof store)&&contains(cs,cn,loadh,sizeof loadh));
+      puts("PASS: dense native handle creation/resize indexing.");
+    }
     puts("PASS: NE layout, size, controls, imports, menu and icon resource integrity, icon masks, key caches, mnemonic handling, Details wiring.");
     puts("Runtime qualification: NOT RUN.");
 }

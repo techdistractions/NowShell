@@ -2,7 +2,7 @@
    scratch for LOGFONT16 (18-byte prefix, 32-byte face). Earlier versions
    retain their original control font. The font is released on normal shell exit. */
 font_init:
- cmp byte ptr [font_version],3
+ cmp byte ptr [bp+S_font_version],3
  jb font_done
  mov ax,offset font_section
  mov bx,ds
@@ -18,10 +18,10 @@ font_init:
  mov byte ptr [bx],10
  push ds
  push bx
- api 3,57 /* CreateFontIndirect */
+ api 3,57,1 /* CreateFontIndirect */
  or ax,ax
  jz font_done
- mov [font_handle],ax
+ mov [bp+S_font_handle],ax
  xchg ax,di
  mov si,8
 font_apply:

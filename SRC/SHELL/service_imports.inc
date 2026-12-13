@@ -21,7 +21,7 @@ resolve_group:
  api 1,47 /* GetModuleHandle */
  or ax,ax
  jz resolve_bad
- mov bp,ax
+ xchg ax,bp
 resolve_next:
  xor ax,ax
  .byte 0x2e

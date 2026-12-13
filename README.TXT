@@ -1,87 +1,65 @@
-NowShell
-========
-
-NowShell is a 4 KB file manager and replacement desktop shell for
-Microsoft Windows 1.01, 2.03 and 3.0 real mode. It is designed for
-8088-based PCs and floppy disk installations.
-
-FEATURES
---------
-  - Browse drives, directories and files.
-  - Run programs with optional command-line arguments.
-  - Copy, move, rename and delete files.
-  - Create and remove directories.
-  - Edit text files and view larger files page by page.
-  - Display file sizes, directory totals and free disk space.
-  - Display the time and free Windows memory in the title bar.
-  - Customise program shortcuts and file filters in WIN.INI.
-  - Choose a shared file-list, path and status font on Windows 3.
+NOWSHELL 0.0.84 (b84)
+=====================
+A 4 KiB file manager and replacement desktop shell for Microsoft Windows
+1.01, 2.03 and 3.0 real mode. Designed for 8086/8088 PCs and floppy disks.
+NOWSHL.EXE is 4,092 bytes on disk and decompresses itself at startup.
+No external packer, decompressor or additional runtime DLL is required.
 
 INSTALLATION
 ------------
-Copy NOWSHL.EXE into your Windows directory. Run it from your existing
-Windows shell to try it before making it your default shell.
+Copy NOWSHL.EXE into your Windows directory and run it from your current
+shell before replacing that shell. Exit Windows before changing files.
+The examples assume C:\WINDOWS; substitute your actual directory.
+Use unused backup names and keep the original shell.
 
-The examples below assume Windows is installed in C:\WINDOWS. Use
-your own Windows directory instead. Exit Windows before making changes
-and choose unused backup filenames.
-
-Windows 1.x and 2.x - replacing MS-DOS Executive (MSDOS.EXE)
-
+Windows 1.x / 2.x:
   C:
   CD \WINDOWS
   COPY MSDOS.EXE MSDOS.BAK
   COPY NOWSHL.EXE MSDOS.EXE
   WIN
+Restore by exiting Windows and copying MSDOS.BAK back to MSDOS.EXE.
 
-To restore MS-DOS Executive, exit Windows and copy MSDOS.BAK back to
-MSDOS.EXE.
-
-Windows 3.0 - replacing Program Manager (PROGMAN.EXE)
-
+Windows 3.0:
   C:
   CD \WINDOWS
   COPY SYSTEM.INI SYSTEM.BAK
-
-Open SYSTEM.INI in a text editor and change the shell= line in the
-existing [boot] section to:
-
+Edit the existing [boot] section of SYSTEM.INI:
   shell=NOWSHL.EXE
-
-Save SYSTEM.INI and start Windows in real mode:
-
-  WIN /R
-
-To restore Program Manager, change the shell= line back to its original
-value (normally shell=PROGMAN.EXE), or restore SYSTEM.INI from SYSTEM.BAK.
-The original PROGMAN.EXE is left intact.
+Start with WIN /R. Restore the original shell= entry (normally
+PROGMAN.EXE) or restore SYSTEM.BAK. PROGMAN.EXE itself is not replaced.
 
 USING NOWSHELL
 --------------
-Double-click a drive or directory to browse it. Double-click a program
-to run it, or select an item and choose File > Open.
+Double-click a drive or directory to browse, or a program to launch it.
+Enter a program path and optional arguments in the command box; Enter
+submits and Esc clears the box. File > Open opens the selected item.
 
-Enter a program name or path in the command box, with any arguments,
-then press Enter. Press Esc to clear the command box.
+Use File > Copy, Move or Rename, then enter the requested destination
+or new name. Include a filename for a single-file Copy or Move.
+File > Mkdir creates a directory; Rmdir removes an empty directory.
+Delete and Rmdir request confirmation. File > Exit exits Windows.
 
-Select a file and use File > Copy, Move or Rename. Enter the new name
-or destination in the command box and press Enter. For Copy and Move,
-include the destination filename. File > Mkdir creates a directory.
-File > Delete and Rmdir ask for confirmation.
+Ctrl+click a file or press Space on a selected file to toggle its tag.
+A '+' before the name identifies tagged files; the footer shows the
+count. Select another row without clearing tags. With tags present,
+Copy and Delete act on the tagged files rather than the highlighted row.
+For tagged Copy, supply a destination directory. Esc in the file list
+clears tags. Always check the tag count before confirming deletion.
 
-View > Refresh reloads the file list. View > Details toggles file
-sizes. View > Filter.. accepts a DOS wildcard such as *.TXT or *.*.
+Keyboard: Enter opens, Backspace goes up, Home/End go to the first/last
+row, Delete deletes, F5 copies, and letters cycle matching entries.
+View > Refresh reloads the list; Details toggles file sizes; Filter..
+accepts a DOS wildcard such as *.TXT or *.*.
 
-Open a TXT, LOG, CFG or INI file to edit it, or select a text file and
-choose Editor > Edit. Editor > Save saves the file; Editor > Next
-advances a read-only page; Editor > Close returns to the file list.
-
-File > Exit exits Windows after confirmation.
+Open TXT, LOG, CFG or INI files or choose Editor > Edit. Editor > Save
+saves the file, Next advances a read-only page, and Close returns to
+browsing. The title bar shows the build number, time and free memory;
+the footer shows matching file sizes, tag count and free disk space.
 
 CUSTOMISING WIN.INI
 -------------------
-Add the following sections to WIN.INI, or add entries to the existing
-sections. Change the example program paths to match your installation.
+Add or extend these sections, using your actual program paths:
 
 [NowShell.Run]
 Calculator=C:\WINDOWS\CALC.EXE
@@ -94,38 +72,33 @@ Text files=*.TXT
 Executables=*.EXE
 Logs=*.LOG
 
-The names on the left appear in the Programs and View menus. The values
-on the right are commands or file patterns. Restart NowShell after
-editing WIN.INI. On Windows 2 and 3, an ampersand before a letter marks
-a menu shortcut, for example &Logs.
+Names on the left appear in Programs and View; values are commands or
+wildcards. Restart NowShell after editing WIN.INI. Windows 2 and 3
+support menu mnemonics using '&' before a letter, e.g. &Logs.
 
-For Windows 3, add the following optional font setting:
-
+Windows 3 optional shared list/path/status font:
 [NowShell]
 Font=Helv
+Use an installed font; a fixed-width face keeps Details aligned.
+Restart NowShell; omit Font or leave it blank for the default.
 
-Use the name of an installed font. MS Sans Serif is another example
-for systems providing that face. Restart NowShell after changing it.
-An empty or omitted Font entry retains the default font.
+LIMITS AND COMPATIBILITY
+------------------------
+- DOS 8.3 filenames and unquoted paths; commands up to 126 characters;
+  filters are single DOS wildcards up to 12 characters.
+- Shortcut/filter sections each use a 1,024-byte key-name cache.
+- Edit text files up to 8,190 bytes, subject to the native edit control;
+  larger files are read-only in pages. Saves use NS.TMP and NS.BAK;
+  existing files with these names may prevent saving. Keep backups.
+- Directory totals assume less than 4 GiB of matching files. Free memory
+  is the largest contiguous free Windows block, not total free memory.
+- Font selection is Windows 3 only, with a fixed 10-pixel font height.
+- Tagging may briefly redraw part of the native file list on slow PCs.
+- Real mode is the Windows 3 target; enhanced mode is not qualified.
+- Tested in DOSBox-X at 750 cycles: Windows 1/2/3 startup and visual tag
+  checkpoints; Windows 2/3 passed the filesystem checks. Windows 1
+  audit timed out; Windows 3 automated visual geometry check was blocked.
+  Full runtime qualification and OTVDM are not claimed. Try the shell
+  on your installation before making it the default.
 
-LIMITS
-------
-  - Font selection applies to the file list, path header and status on
-    Windows 3 and later only; earlier versions retain their default.
-    Font height is fixed at 10 pixels. Use a fixed-width face for
-    aligned Details columns. Windows may substitute an unavailable face.
-  - DOS 8.3 filenames and paths; use unquoted names.
-  - Program commands: up to 126 characters. File filters: one DOS
-    wildcard up to 12 characters.
-  - Each shortcut/filter section uses a 1,024-byte key-name cache,
-    including separators.
-  - Text files up to 8,190 bytes can be edited, subject to the native
-    Windows text control. Larger files are viewed read-only in pages.
-  - Text saves use NS.TMP and NS.BAK in the working directory. Existing
-    files with those names may prevent saving. Keep important backups.
-  - Rmdir operates on empty directories. Directory totals assume less
-    than 4 GiB of matching files.
-  - The memory display reports the largest contiguous free Windows
-    memory block, rather than total free memory.
-  - This build has passed static and reproducibility checks. Test it
-    on your Windows installation before replacing the default shell.
+Source build: see DOCS/BUILD.md in the source distribution.

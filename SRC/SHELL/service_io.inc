@@ -8,7 +8,7 @@ create_new:
  int 0x21
  pop dx
  jnc new_ok
- cmp ax,1
+ dec ax
  jne new_fail
  push dx
  .if COMPACT_EDIT
@@ -26,7 +26,8 @@ new_fail:
 new_ok:
  ret
 copy_missing_again:
- cmp ax,2
+ dec ax
+ dec ax
  jne new_fail
  xor cx,cx
  mov ah,0x3c
@@ -57,7 +58,7 @@ read_buffer:
  .endif
  .if TEXT_MODE == 2 || COMPACT_EDIT
 write_buffer:
- mov bx,[dst_handle]
+ mov bx,di
  mov ah,0x40
  .if TINY_EDIT
 io_buffer:

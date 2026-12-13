@@ -15,13 +15,15 @@ endif
 CFLAGS ?= -O2 -Wall -Wextra -std=c99
 # A native .exe suffix also works on Unix hosts.
 HOST = BUILD/ne.exe
+PACK_LIMIT = 4096
+PACK_OUT = BIN/NOWSHL.EXE
 S = SRC/SHELL
 .PHONY: all audit check setup output clean test preflight _build _audit _setup
 all audit check setup output test preflight clean:
 	+@sh TOOLS/build.sh "$@" "$(MAKE)"
 _setup:
 	@mkdir -p BUILD BIN
-	"$(CC)" $(CFLAGS) -o $(HOST) TOOLS/ne.c
+	"$(CC)" $(CFLAGS) -DLIMIT=8192u -o $(HOST) TOOLS/ne.c
 	"$(AS)" --version
 	"$(LD)" -V
 	"$(OBJCOPY)" --version
@@ -39,7 +41,20 @@ _build: _setup
 	"$(OBJDUMP)" -D -b binary -m i8086 -M intel BUILD/code.bin > BUILD/disassembly.txt
 	"$(AS)" --32 -o BUILD/menu.o $(S)/menu.s
 	"$(OBJCOPY)" -O binary -j .data BUILD/menu.o BUILD/menu.bin
-	./$(HOST) emit BUILD/code.bin BUILD/data.bin BUILD/symbols.txt BUILD/menu.bin $(S)/NOWSHELL16.ICN $(S)/NOWSHELL16.TXT BIN/NOWSHL.EXE
-	sha256sum BIN/NOWSHL.EXE
+	./$(HOST) emit BUILD/code.bin BUILD/data.bin BUILD/symbols.txt BUILD/menu.bin $(S)/NOWSHELL16.ICN $(S)/NOWSHELL16.TXT BUILD/RAW.EXE
+	./$(HOST) audit BUILD/RAW.EXE $(S)/NOWSHELL16.ICN BUILD/menu.bin $(S)/NOWSHELL16.TXT
+	"$(CC)" $(CFLAGS) -o BUILD/codec.exe PACK/codec.c -lm
+	"$(CC)" $(CFLAGS) -DPACK_LIMIT=$(PACK_LIMIT) -o BUILD/packemit.exe PACK/emit.c
+	"$(CC)" $(CFLAGS) -DPACK_LIMIT=$(PACK_LIMIT) -o BUILD/cpucheck.exe PACK/cpucheck.c
+	cd BUILD && ./codec.exe RAW.EXE
+	cd BUILD && "$(AS)" --32 -o stub.o ../PACK/stub.s
+	"$(LD)" -m elf_i386 -Ttext=0 -e start -o BUILD/stub.elf BUILD/stub.o
+	"$(OBJCOPY)" -O binary -j .text BUILD/stub.elf BUILD/stub.bin
+	"$(NM)" -n BUILD/stub.elf > BUILD/stub.sym
+	./BUILD/packemit.exe BUILD/RAW.EXE BUILD/stub.bin BUILD/stub.sym $(PACK_OUT)
+	./BUILD/cpucheck.exe BUILD/RAW.EXE $(PACK_OUT)
+	sha256sum $(PACK_OUT)
 _audit:
-	./$(HOST) audit BIN/NOWSHL.EXE $(S)/NOWSHELL16.ICN BUILD/menu.bin $(S)/NOWSHELL16.TXT
+	./$(HOST) audit BUILD/RAW.EXE $(S)/NOWSHELL16.ICN BUILD/menu.bin $(S)/NOWSHELL16.TXT
+	./BUILD/cpucheck.exe BUILD/RAW.EXE $(PACK_OUT)
+

@@ -7,7 +7,7 @@ collect() {
     rm -f BUILD/OUTPUT.tmp.zip
     # Store current evidence only. No local tool binaries or fixtures.
     set -- BUILD/STATUS.TXT
-    for f in BUILD/BUILD.LOG BUILD/AUDIT.LOG BUILD/SETUP.LOG BUILD/symbols.txt BUILD/disassembly.txt BUILD/RUNTIME.LOG BIN/NOWSHL.EXE; do
+    for f in BUILD/BUILD.LOG BUILD/AUDIT.LOG BUILD/SETUP.LOG BUILD/symbols.txt BUILD/disassembly.txt BUILD/RUNTIME.LOG BUILD/stub.sym BIN/NOWSHL.EXE; do
         [ ! -f "$f" ] || set -- "$@" "$f"
     done
     if [ -x BUILD/ne.exe ] && ./BUILD/ne.exe collect BUILD/OUTPUT.tmp.zip "$@"; then
@@ -39,12 +39,12 @@ case "$action" in
         if [ "$rc" = 0 ] && [ "$action" != all ]; then
             (
                 set -e
-                "$make_cmd" --no-print-directory _audit
-                cp BIN/NOWSHL.EXE BUILD/first.exe
-                rm BIN/NOWSHL.EXE
-                "$make_cmd" --no-print-directory _build
-                cmp BUILD/first.exe BIN/NOWSHL.EXE
-                "$make_cmd" --no-print-directory _audit
+                "$make_cmd" --no-print-directory _audit || exit $?
+                cp BIN/NOWSHL.EXE BUILD/first.exe || exit $?
+                rm BIN/NOWSHL.EXE || exit $?
+                "$make_cmd" --no-print-directory _build || exit $?
+                cmp BUILD/first.exe BIN/NOWSHL.EXE || exit $?
+                "$make_cmd" --no-print-directory _audit || exit $?
                 echo 'PASS: independent source rebuild is byte-identical.'
             ) > BUILD/AUDIT.LOG 2>&1 || rc=$?
             cat BUILD/AUDIT.LOG

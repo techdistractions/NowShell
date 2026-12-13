@@ -1,26 +1,21 @@
 # NowShell
 
-A 4 KB file manager and replacement desktop shell for Microsoft Windows 1.01,
-2.03 and 3.0 real mode, designed for 8088 PCs and floppy disk installations.
+A **4 KiB** native file manager and replacement shell for Windows 1.01,
+2.03 and 3.0 (real mode), designed for the IBM PC/XT and 8086/8088 CPUs.
 
-Browse and manage files, launch programs, edit text, view disk and memory
-information, and customise program shortcuts, file filters and the Windows 3 file-list font
-through WIN.INI.
-NowShell can replace MS-DOS Executive or Program Manager.
+**Current build: b84 — 4,092 bytes on disk.**
 
-[User guide and installation instructions](README.TXT)
+- Browse drives, directories and files; launch applications.
+- Copy, move, rename, delete, mkdir and rmdir; tag multiple files for copy/delete.
+- Built-in text editor, file filters, details view and WIN.INI program shortcuts.
+- Clock, free memory and disk statistics, in a native Windows interface.
 
-## Building
+See [README.TXT](README.TXT) for installation, keyboard controls, WIN.INI
+examples and known limitations. See [DOCS/BUILD.md](DOCS/BUILD.md) for
+source builds. No external executable packer or Python is required.
 
-GNU Make, a native C compiler and GNU ELF binutils with i386 support are
-required. See the build instructions for toolchain configuration.
+Windows 1/2/3 were exercised at 750 cycles in DOSBox-X. The Windows 2/3
+filesystem checks passed; Windows 1 audit completion and Windows 3
+visual qualification remain incomplete. Brief tagging redraw is expected.
 
-```sh
-make
-make audit
-```
-
-The executable is written to `BIN/NOWSHL.EXE`. Build and audit evidence is
-collected in `OUTPUT.ZIP`.
-
-[Build instructions](DOCS/BUILD.md) · [Testing](DOCS/TESTING.md)
+[Downloads and releases](https://github.com/techdistractions/NowShell/releases)
