@@ -24,15 +24,6 @@ restore_ok:
  /* Empty path arrives with CF clear; restore_bad arrives with CF set. */
  ret
 refresh:
- .if DUAL_PANE
- cmp byte ptr [startup_split],2
- jne refresh_active
- cmp byte ptr [other_valid],0
- jne refresh_active
- mov byte ptr [startup_split],0
-refresh_active:
- .endif
- mark 16
  call require_reset_restore
  mov si,offset spec
  jmp pattern
@@ -41,10 +32,6 @@ open_item:
  call selected
  jc open_done
  jnz navigate
- .if EDIT_PATTERNS
- call edit_match
- jc edit_load_selected
- .elseif LEAN_UX & 2
  /* Built-in exact TXT/LOG/CFG/INI associations; DOS 8.3 only.
     selected() leaves SI immediately after the stripped filename NUL. */
  mov dx,offset source
@@ -62,18 +49,15 @@ lean_match_next:
  dec cl
  jnz lean_match_loop
 lean_no_match:
- .endif
  mov si,offset source
  call exec_legacy
  jc fail_dir
 open_done:
  ret /* callback success continuation */
- .if LEAN_UX & 2
 lean_edit_match:
  jmp edit_load_selected
 lean_extensions:
  .ascii "txtlogcfgini"
- .endif
 fail_dir:
  jmp failed
 parent_dir:
@@ -103,70 +87,25 @@ pattern:
  mov dx,offset path
  call set_header
  call show_stats
- call stats_caption
 list_ready:
- .if SWITCH_COLUMNS
- call split_columns
- .endif
- .if CAP_STATUS
- call idle_caption
- .endif
- mark 18
  mov byte ptr [bp+S_valid_list],1
- .if DUAL_PANE
- /* First refresh populates both panes from same directory, no drive probe. */
- cmp byte ptr [startup_split],2
- je split_ready
- inc byte ptr [startup_split]
- call pane_swap
- cmp byte ptr [startup_split],1
- je refresh
- call restore
-split_ready:
- .endif
  ret /* callback success continuation */
 pattern_scan:
  xor ax,ax
  mov [bp+S_tag_count],ax
  mov [bp+S_batch_index],ax
  mov [bp+S_batch_left],ax
- .if CAP_STATUS
- push si
- mov dx,offset reading_title
- call set_caption
- pop si
- .endif
- .if CAP_STATUS
- mov byte ptr [bp+S_valid_list],0
- .else
  mov [bp+S_valid_list],al
- .endif
- .if SWITCH_COLUMNS
- push si
- call refresh_columns
- pop si
- .endif
  mov word ptr [si],0x2e2a
  mov word ptr [si+2],0x002a
  push word ptr [bp+S_main]
  ptr spec
- .if SWITCH_COLUMNS
- push word ptr [active_list]
- p 8
- .elseif DUAL_PANE
- mov ax,[active_list]
- push ax
- inc ax
- push ax
- .else
  p 7
  inc ax
  push ax
- .endif
  mov ax,0xc010 /* directories/drives only; common DOS file enumeration */
  push ax
  api 2,100,1
- mark 17
  or ax,ax
  jz pattern_error
  /* DOS AH=47 returns directory without drive or leading slash. */
@@ -250,11 +189,7 @@ list_message:
  /* AL is the low byte of the Win16 LB_* message. */
  mov ah,4
 list_control:
- .if DUAL_PANE || SWITCH_COLUMNS
- mov cx,[active_list]
- .else
  mov cx,7
- .endif
 /* CX=control, AX=message, BX=wParam, DS:DX=lParam. Reuse the same
    native message gateway for listboxes and text controls. */
 item_message:
@@ -264,25 +199,19 @@ item_message:
  push bx
  push ds
  push dx
+item_message_call:
  api 2,101,1 /* SendDlgItemMessage */
  or ax,ax
  ret
 /* One shared list visibility path. */
 list_visibility:
- .if WIN1_FIX == 6
  mov ax,[bp+S_native_handles+8]
  jmp show_window
- .else
- mov ax,7
- jmp show_item
- .endif
 detail_scan:
- .if STATS
  xor ax,ax
  mov [bp+S_file_count],ax
  mov [bp+S_total],ax
  mov [bp+S_total+2],ax
- .endif
  push es
  mov ah,0x2f
  int 0x21
@@ -290,21 +219,7 @@ detail_scan:
  mov [bp+S_old_dta+2],es
  pop es
  call set_dta
- .if MENU_SERVICE
- mov dx,[active_filter]
- or dx,dx
- jnz scan_pattern
- mov dx,offset wildcard
-scan_pattern:
- .else
  mov dx,offset filter_pattern
- .if DUAL_PANE
- cmp byte ptr [filter],0
- je scan_pattern
- mov dx,offset filter
-scan_pattern:
- .endif
- .endif
  xor cx,cx /* Normal, archive and read-only files; no dirs/hidden/system. */
  mov ah,0x4e
  jmp search_entry
@@ -330,73 +245,18 @@ search_entry:
  call copy_z
  mov ax,[dta+26]
  mov dx,[dta+28]
- .if STATS
  inc word ptr [bp+S_file_count]
  add [bp+S_total],ax
  adc [bp+S_total+2],dx
- .if WIN1_FIX != 6
- jnc total_ok
- or word ptr [bp+S_total],-1
- or word ptr [bp+S_total+2],-1
-total_ok:
- .endif
- .endif
- .if WIN1_FIX == 6 && LEAN_UX == 63
  test byte ptr [bp+S_details],8
- .else
- test byte ptr [details],1
- .endif
  jz finish_row
- .if ALIGN_COLUMNS == 1
  mov cx,offset row+15
  sub cx,di
  push ax
  mov al,' '
  rep stosb
  pop ax
- .elseif ALIGN_COLUMNS == 2
- push ax
- mov al,9
- stosb
- pop ax
- .else
- push ax
- mov ax,0x2020
- stosw
- pop ax
- .endif
  call compact_size
- .if DETAILS_DATE
- mov ax,0x2020
- stosw
- mov ax,[dta+24]
- or ax,ax
- jz no_date
- mov cl,9
- shr ax,cl
- add ax,1980
- call decimal16
- mov al,'-'
- stosb
- mov ax,[dta+24]
- mov cl,5
- shr ax,cl
- and al,15
- call decimal2
- mov al,'-'
- stosb
- mov al,[dta+24]
- and al,31
- call decimal2
-no_date:
- .endif
- .if DETAILS_RO
- test byte ptr [dta+21],1 /* read-only */
- jz no_attr
- mov ax,0x5220 /* space + R */
- stosw
-no_attr:
- .endif
 finish_row:
  xor ax,ax
  stosb
@@ -415,52 +275,14 @@ detail_error:
  stc
 detail_done:
  ret
- .if STATS
 /* Detail mode only: single pass totals and one DOS free-space query.
    Reuse the text setter, row buffer and decimal formatter.
    DOS 2 FAT volumes fit in 32 bits. On larger volumes the sum saturates. */
 show_stats:
  push es
- .if LEAN_UX & 1
  push ds
  pop es
  mov di,offset row
- .else
- push ds
- pop es
- mov si,offset path
- mov di,offset row
- call copy_z
- .if MENU_SERVICE
- mov si,[active_filter]
- or si,si
- jz no_active_filter
- mov al,' '
- stosb
- call copy_z
-no_active_filter:
- .elseif DUAL_PANE
- cmp byte ptr [filter],0
- je header_no_filter
- mov al,' '
- stosb
- mov si,offset filter
- call copy_z
-header_no_filter:
- .endif
- .if ROUNDTRIP_EDIT
- /* Header is path/filter only. WM_SETTEXT consumes the scratch text
-    synchronously; reinitialize string registers before making the footer. */
- mov dx,offset row
- call set_header
- push ds
- pop es
- mov di,offset row
- .else
- mov ax,0x2020
- stosw
- .endif
- .endif /* lean direct path header */
  mov ax,[bp+S_total]
  mov dx,[bp+S_total+2]
  call compact_size
@@ -496,91 +318,54 @@ unknown_free:
 free_suffix:
  mov si,offset free_text
  call copy_z
- .if MENU_SERVICE
-stats_finish:
- .endif
- .if LEAN_UX & 16
- .if LEAN_UX & 32
  /* Commit footer before reusing the row buffer for caption.
     Keep the caller ES saved across both synchronous text updates. */
  mov dx,offset row
- .if WIN1_FIX == 6
  mov ax,[bp+S_native_handles+6]
- pop es
- jmp native_set_text
+ call native_set_text
 stats_caption:
- push es
- .else
- mov si,6
- call set_text
- .endif
+ /* Refresh the clock and memory together; DOS supplies HH:MM on XT,
+    no RTC, timer, extra control or USER import required. */
  push ds
  pop es
  mov di,offset row
  mov si,offset caption
  call copy_z
- .endif
- /* Suffix of native footer: no extra window, data or USER import. */
- mov al,' '
- stosb
+ mov ax,0x5b20
+ stosw
  mov ah,0x2c
  int 0x21
  mov al,ch
- call decimal2
+ aam
+ xchg al,ah
+ add ax,0x3030
+ stosw
  mov al,':'
  stosb
  mov al,cl
- call decimal2
- mov ax,0x5b20 /* space [ */
+ aam
+ xchg al,ah
+ add ax,0x3030
  stosw
- .if !(LEAN_UX & 32)
- push di
- .endif
+ mov al,124
+ stosb
  push es
  zero
  push ax
  api 1,25,1 /* GlobalCompact(0); Win16 preserves DI */
  pop es
- .if !(LEAN_UX & 32)
- pop di
- .endif
  call compact_size
- mov ax,0x005d /* ] and NUL */
+ mov ax,93
  stosw
- .endif
- .if CLOCK
- call clock_suffix
- .endif
  pop es
- .if LEAN_UX & 32
- .if WIN1_FIX >= 5
  mov ax,[bp+S_main]
  mov dx,offset row
 native_set_text:
  push ax
  push ds
  push dx
- .else
- push word ptr [bp+S_main]
- ptr row
- .endif
  api 2,37,1 /* SetWindowText */
  ret
- .else
- mov dx,offset row
- .if ROUNDTRIP_EDIT
- .if DUAL_PANE
- mov si,[active_list]
- dec si /* list IDs 7/30 -> footer IDs 6/29 */
- .else
- mov si,6
- .endif
- jmp set_text
- .else
- jmp set_header
- .endif
- .endif
- .endif
 tag_toggle:
  cmp byte ptr [bp+S_mode],20
  jae tag_ret
@@ -593,7 +378,7 @@ tag_toggle:
  jp tag_replace
  neg di
 tag_replace:
- /* b84: suppress only the transient insertion. Native deletion and
+ /* Suppress only the transient insertion. Native deletion and
     selection repaint normally. Insert first to preserve allocation safety. */
  xor bx,bx
  call tag_redraw

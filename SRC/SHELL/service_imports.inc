@@ -4,7 +4,7 @@
    A zero ordinal ends the group; a zero module offset ends the table. */
 resolve_user:
  mov si,offset user_ordinals
- mov di,offset api_slot_2_1
+ mov di,offset api_slot_2_106
  jmp resolve_module
 resolve_gdi:
  mov si,offset gdi_ordinals
@@ -34,7 +34,11 @@ resolve_next:
  push ax
  api 1,50 /* GetProcAddress */
  or dx,dx
- jz resolve_bad
+ jnz resolve_store
+ cmp di,offset api_slot_2_106
+ jne resolve_bad
+ xor ax,ax
+resolve_store:
  push ds
  pop es
  stosw
@@ -48,7 +52,7 @@ resolve_ok:
  ret
 user_ordinals:
  .word module_user
- .byte 1,2,6,22,33,37,41,42,56,57,69,99,100,101,107,108,113,114,150,153,154,159,173,174,0
+ .byte 106,1,2,6,22,33,37,41,42,56,57,69,99,100,101,107,108,113,114,150,153,154,159,173,174,0
  .word module_kernel
  .byte 3,25,58,0
  .word 0
@@ -56,3 +60,4 @@ gdi_ordinals:
  .word module_gdi
  .byte 57,69,0
  .word 0
+

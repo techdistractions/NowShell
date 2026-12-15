@@ -40,8 +40,9 @@
 .equ S_api_1_58,-12
 .equ S_api_3_57,-8
 .equ S_api_3_69,-4
-.equ S_main,-118
-.equ S_inst,-120
+.equ S_api_2_106,-120
+.equ S_main,-122
+.equ S_inst,-124
 .equ S_letter_best,28
 .equ S_letter_origin,30
 .equ S_letter_key,32

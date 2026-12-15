@@ -82,12 +82,7 @@ configured_action:
  jz menu_return
  cmp ax,44
  jb filter_select
- .if COMPACT_EDIT
  call copy_input_z
- .else
- mov di,offset input
- call copy_z
- .endif
  /* reset_mode clears the control, not the cached command buffer. */
  call reset_mode
  jmp launch_input

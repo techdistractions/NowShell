@@ -7,7 +7,7 @@ collect() {
     rm -f BUILD/OUTPUT.tmp.zip
     # Store current evidence only. No local tool binaries or fixtures.
     set -- BUILD/STATUS.TXT
-    for f in BUILD/BUILD.LOG BUILD/AUDIT.LOG BUILD/SETUP.LOG BUILD/symbols.txt BUILD/disassembly.txt BUILD/RUNTIME.LOG BUILD/stub.sym BIN/NOWSHL.EXE BIN/NOWSHLB.EXE; do
+    for f in BUILD/BUILD.LOG BUILD/AUDIT.LOG BUILD/SETUP.LOG BUILD/symbols.txt BUILD/disassembly.txt BUILD/RUNTIME.LOG BUILD/stub.sym BIN/NOWSHL.EXE; do
         [ ! -f "$f" ] || set -- "$@" "$f"
     done
     if [ -x BUILD/ne.exe ] && ./BUILD/ne.exe collect BUILD/OUTPUT.tmp.zip "$@"; then
@@ -29,7 +29,7 @@ case "$action" in
     output) [ -f BUILD/STATUS.TXT ] || printf 'No build has been run.\n' > BUILD/STATUS.TXT; collect; exit $?;;
     clean) rm -rf BUILD BIN; rm -f OUTPUT.ZIP; exit $?;;
 esac
-rm -f OUTPUT.ZIP BUILD/BUILD.LOG BUILD/AUDIT.LOG BUILD/SETUP.LOG BUILD/RUNTIME.LOG BUILD/symbols.txt BUILD/disassembly.txt BUILD/first.exe BUILD/first-native.exe BIN/NOWSHL.EXE BIN/NOWSHLB.EXE
+rm -f OUTPUT.ZIP BUILD/BUILD.LOG BUILD/AUDIT.LOG BUILD/SETUP.LOG BUILD/RUNTIME.LOG BUILD/symbols.txt BUILD/disassembly.txt BUILD/first.exe BIN/NOWSHL.EXE
 rc=0
 case "$action" in
     setup) "$make_cmd" --no-print-directory _setup > BUILD/SETUP.LOG 2>&1 || rc=$?; cat BUILD/SETUP.LOG;;
@@ -41,11 +41,9 @@ case "$action" in
                 set -e
                 "$make_cmd" --no-print-directory _audit || exit $?
                 cp BIN/NOWSHL.EXE BUILD/first.exe || exit $?
-                cp BIN/NOWSHLB.EXE BUILD/first-native.exe || exit $?
-                rm BIN/NOWSHL.EXE BIN/NOWSHLB.EXE || exit $?
+                rm BIN/NOWSHL.EXE || exit $?
                 "$make_cmd" --no-print-directory _build || exit $?
                 cmp BUILD/first.exe BIN/NOWSHL.EXE || exit $?
-                cmp BUILD/first-native.exe BIN/NOWSHLB.EXE || exit $?
                 "$make_cmd" --no-print-directory _audit || exit $?
                 echo 'PASS: independent source rebuild is byte-identical.'
             ) > BUILD/AUDIT.LOG 2>&1 || rc=$?
@@ -68,6 +66,6 @@ case "$action" in
 esac
 if [ "$rc" = 0 ]; then result=PASS; else result=FAIL; fi
 printf 'Target: %s\nResult: %s\nExit code: %s\nNative Windows qualification: not established by this build.\n' "$action" "$result" "$rc" > BUILD/STATUS.TXT
-[ "$rc" = 0 ] || rm -f BIN/NOWSHL.EXE BIN/NOWSHLB.EXE
+[ "$rc" = 0 ] || rm -f BIN/NOWSHL.EXE
 collect || rc=1
 exit "$rc"

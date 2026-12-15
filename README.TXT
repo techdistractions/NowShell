@@ -1,18 +1,16 @@
-NOWSHELL 0.0.84 (b84)
-=====================
+NOWSHELL 0.0.104 (b104)
+=======================
 A 4 KiB file manager and replacement desktop shell for Microsoft Windows
 1.01, 2.03 and 3.0 real mode. Designed for 8086/8088 PCs and floppy disks.
-Two executables with identical features are included:
-  NOWSHL.EXE   4,092 bytes - compressed, for standalone use.
-  NOWSHLB.EXE  4,536 bytes - native NE, for WIN100.BIN / WIN200.BIN.
-Use NOWSHLB.EXE when integrating the shell into Windows system binaries.
-Do not slipstream the self-extracting NOWSHL.EXE into those binaries.
-No external packer, decompressor or additional runtime DLL is required.
+NOWSHL.EXE is 4,094 bytes. No external packer, decompressor or additional
+runtime DLL is required. Clipboard operations are keyboard-only in the
+editor. Read-only previews allow Copy only.
 
 INSTALLATION
 ------------
 Copy NOWSHL.EXE into your Windows directory and run it from your current
-shell before replacing that shell. Exit Windows before changing files.
+shell before replacing that shell.
+Exit Windows before changing files.
 The examples assume C:\WINDOWS; substitute your actual directory.
 Use unused backup names and keep the original shell.
 
@@ -58,7 +56,9 @@ accepts a DOS wildcard such as *.TXT or *.*.
 
 Open TXT, LOG, CFG or INI files or choose Editor > Edit. Editor > Save
 saves the file, Next advances a read-only page, and Close returns to
-browsing. The title bar shows the build number, time and free memory;
+browsing. Cut: Ctrl+X or Shift+Delete; Copy: Ctrl+C or Ctrl+Insert;
+Paste: Ctrl+V or Shift+Insert. The title bar shows the build number,
+24-hour clock and free memory;
 the footer shows matching file sizes, tag count and free disk space.
 
 CUSTOMISING WIN.INI
@@ -93,11 +93,13 @@ LIMITS AND COMPATIBILITY
 - Shortcut/filter sections each use a 1,024-byte key-name cache.
 - Edit text files up to 8,190 bytes, subject to the native edit control;
   larger files are read-only in pages. Saves use NS.TMP and NS.BAK;
-  existing files with these names may prevent saving. Keep backups.
+  existing files with these names may prevent saving. A successful save
+  removes its own temporary backup. Keep any pre-existing recovery files.
 - Directory totals assume less than 4 GiB of matching files. Free memory
   is the largest contiguous free Windows block, not total free memory.
 - Font selection is Windows 3 only, with a fixed 10-pixel font height.
 - Tagging may briefly redraw part of the native file list on slow PCs.
-- Real mode is the Windows 3 target; enhanced mode is not qualified.
+- The clock updates on browser refresh and tag changes, not continuously.
+- Real mode only. Protected-mode startup is not supported.
 
 Source build: see DOCS/BUILD.md in the source distribution.

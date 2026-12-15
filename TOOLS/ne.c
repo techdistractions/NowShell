@@ -67,7 +67,7 @@ static void statecheck(const char *path) {
         for(j=0;j<n;j++) if(!strcmp(sym[j].name,target)) break;
         REQUIRE(j<n && (long)sym[j].addr==(long)base+delta); checks++;
     }
-    REQUIRE(checks==56); printf("PASS: %zu linked action-state offsets (signed 8-bit).\n",checks);
+    REQUIRE(checks==57); printf("PASS: %zu linked action-state offsets (signed 8-bit).\n",checks);
 }
 static void emit(const char **v) {
     static Buf code,data,menu,icon,out; static Fix fix[CAP/5]; static unsigned char symbols[CAP];
@@ -102,7 +102,7 @@ static void emit(const char **v) {
         }
     }
     pw(&out,st,(unsigned)(at/2)); pw(&out,st+2,(unsigned)code.n); pw(&out,st+4,0x1d70); pw(&out,st+6,(unsigned)code.n);
-    align(&out); at=out.n; i=data.n; while(i&&data.b[i-1]==0) i--; append(&out,data.b,i); byte(&out,0);
+    align(&out); at=out.n; i=data.n; while(i&&data.b[i-1]==0) i--; append(&out,data.b,i); byte(&out,0); if((i+1)&1){byte(&out,0);i++;}
     pw(&out,st+8,(unsigned)(at/2)); pw(&out,st+10,(unsigned)(i+1)); pw(&out,st+12,0x0c51); pw(&out,st+14,(unsigned)data.n);
     for(i=0;i<2;i++){ Buf *b=i?&menu:&icon; align(&out); at=out.n; append(&out,b->b,b->n); align(&out); pw(&out,rs[i],(unsigned)(at/2)); pw(&out,rs[i]+2,(unsigned)((out.n-at)/2)); }
     pw(&out,2,(unsigned)(out.n%512)); pw(&out,4,(unsigned)((out.n+511)/512)); if(out.n>LIMIT) fprintf(stderr,"NE candidate: %zu bytes; exceeds %u-byte limit by %zu bytes\n",out.n,LIMIT,out.n-LIMIT); REQUIRE(out.n<=LIMIT); save(&out,v[6]);
@@ -122,12 +122,12 @@ static unsigned resolver_slots(const unsigned char *cs,size_t cn,const Buf *t) {
 }
 static unsigned audit_resolver(const unsigned char *cs,size_t cn,const unsigned char *ds,size_t dn) {
     static Buf t,g; unsigned u,k,f,slot,gd,i; size_t j; unsigned refs[29]={0};
-    static const unsigned char user[]={1,2,6,22,33,37,41,42,56,57,69,99,100,101,107,108,113,114,150,153,154,159,173,174,0};
+    static const unsigned char user[]={106,1,2,6,22,33,37,41,42,56,57,69,99,100,101,107,108,113,114,150,153,154,159,173,174,0};
     static const unsigned char kernel[]={3,25,58,0},gdi[]={57,69,0};
     u=find_bytes(ds,dn,"USER",5); k=find_bytes(ds,dn,"KERNEL",7); f=find_bytes(ds,dn,"GDI",4);
     t.n=g.n=0; word(&t,u); append(&t,user,sizeof user); word(&t,k); append(&t,kernel,sizeof kernel); word(&t,0);
     word(&g,f); append(&g,gdi,sizeof gdi); word(&g,0);
-    slot=resolver_slots(cs,cn,&t); gd=resolver_slots(cs,cn,&g);
+    slot=resolver_slots(cs,cn,&t)+4; gd=resolver_slots(cs,cn,&g);
     REQUIRE(slot>=dn && gd==slot+27*4 && gd+8<=20480);
     for(j=0;j+4<=cn;j++) if(cs[j]==0xff && cs[j+1]==0x1e) {
         unsigned p=w(cs,j+2); if(p>=slot && p<gd+8) { REQUIRE((p-slot)%4==0); refs[(p-slot)/4]++; }
@@ -177,6 +177,11 @@ static void audit(const char **v) {
     for(i=0;i<count;i++,p+=8){ j=w(b.b,p+2); m=w(b.b,p+4); o=w(b.b,p+6); REQUIRE(b.b[p]==3 && b.b[p+1]==1 && j>0 && j+3<cn && !seen[j] && cs[j-1]==0x9a && w(cs,j)==65535 && w(cs,j+2)==0 && valid(m,o)); seen[j]=1; }
     for(i=0;i+4<cn;i++) if(cs[i]==0x9a && w(cs,i+1)==65535 && w(cs,i+3)==0) REQUIRE(seen[i+1]);
     checkmenu=audit_resolver(cs,cn,ds,dn);
+    /* Keyboard-only clipboard: no editor menu clipboard entries. */
+    { static const unsigned char editor[]={0x10,'E','d','i','t','o','r',0,0,20,0,'E','d','i','t',0,0,24,0,'S','a','v','e',0,0,28,0,'N','e','x','t',0,0x80,25,0,'C','l','o','s','e',0};
+      REQUIRE(contains(menu.b,menu.n,editor,sizeof editor));
+      puts("PASS: keyboard-only editor menu resource.");
+    }
     p=n+w(b.b,n+36); REQUIRE(p+44<=b.n && w(b.b,p)==1); p+=2;
     for(i=0;i<2;i++){ Buf *r=i?&menu:&icon; REQUIRE(w(b.b,p)==(i?0x8004:0x8003) && w(b.b,p+2)==1); p+=8; ro=2u*w(b.b,p); rl=2u*w(b.b,p+2); ident=w(b.b,p+6); REQUIRE(ro>=doff+dn && ro+rl<=b.n && ident==0x8001 && w(b.b,p+4)==(i?0x70:0x30) && rl==((r->n+1)&~(size_t)1) && !memcmp(b.b+ro,r->b,r->n)); if(rl>r->n) REQUIRE(b.b[ro+r->n]==0); p+=12; }
     REQUIRE(w(b.b,p)==0);

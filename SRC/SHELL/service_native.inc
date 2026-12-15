@@ -5,22 +5,16 @@ native_start:
  /* Direct callback, DS=SS, CS_HREDRAW|VREDRAW,
     numeric background brush, class name in data, menu created before window. */
  mov bx,offset native_wc
- mov byte ptr [bx],3
- mov byte ptr [bx+16],6
- mov byte ptr [bx+22],offset native_class_data
- mov word ptr [bx+2],offset dlgproc
  mov [bx+4],cs
  mov ax,[bp+S_inst]
  mov [bx+10],ax
  mov [bx+24],ds
- .if SMALL_ICON
  push ax
  zero
  inc ax
  push ax
  api 2,174,1 /* LoadIcon: application instance, ordinal resource 1 */
  mov [native_wc+12],ax
- .endif
  ptr native_wc
  api 2,57,1
  or ax,ax
@@ -213,9 +207,7 @@ lean_menus_init:
  mov si,offset lean_filter_keys
  mov ax,1
  call lean_enum
- .if LEAN_UX == 63
  mov [bp+S_view_menu],di
- .endif
  ret
 lean_enum:
  push bx /* save root for caller */
