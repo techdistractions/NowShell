@@ -201,41 +201,10 @@ static void audit(const char **v) {
       puts("PASS: dense native handle creation/resize indexing.");
     }
     puts("PASS: NE layout, size, controls, imports, menu and icon resource integrity, icon masks, key caches, mnemonic handling, Details wiring.");
-    puts("Runtime qualification: NOT RUN.");
-}
-/* Small stored-ZIP writer for build evidence. No compression library needed.
- * The archive contains only the explicitly selected relative file names. */
-typedef struct { const char *name; uint32_t crc,size,offset; } ZipEntry;
-static void zw(FILE *f,unsigned v) { REQUIRE(fputc(v&255,f)!=EOF && fputc((v>>8)&255,f)!=EOF); }
-static void zd(FILE *f,uint32_t v) { zw(f,v&65535); zw(f,v>>16); }
-static uint32_t zpos(FILE *f) { long p=ftell(f); REQUIRE(p>=0 && (unsigned long)p<=UINT32_MAX); return (uint32_t)p; }
-static uint32_t zcrc(uint32_t c,const unsigned char *b,size_t n) {
-    size_t i; unsigned j; for(i=0;i<n;i++){ c^=b[i]; for(j=0;j<8;j++) c=(c>>1)^((c&1)?UINT32_C(0xedb88320):0); } return c;
-}
-static void zname(FILE *f,const char *s) { size_t n=strlen(s); REQUIRE(fwrite(s,1,n,f)==n); }
-static void collect(int argc,char **argv) {
-    ZipEntry entries[32]; unsigned char buf[8192]; uint32_t central,end; size_t i,n; FILE *out,*in; unsigned count=(unsigned)argc-3;
-    REQUIRE(count>0 && count<=32); out=fopen(argv[2],"wb"); if(!out) fail(argv[2]);
-    for(i=0;i<count;i++) {
-        ZipEntry *e=&entries[i]; uint32_t crc=UINT32_MAX; uint32_t size=0; e->name=argv[i+3]; REQUIRE(strlen(e->name)<=65535);
-        in=fopen(e->name,"rb"); if(!in) fail(e->name);
-        while((n=fread(buf,1,sizeof buf,in))!=0){ REQUIRE(n<=UINT32_MAX-size); size+=(uint32_t)n; crc=zcrc(crc,buf,n); }
-        REQUIRE(!ferror(in) && !fseek(in,0,SEEK_SET)); e->size=size; e->crc=crc^UINT32_MAX; e->offset=zpos(out);
-        zd(out,UINT32_C(0x04034b50)); zw(out,20); zw(out,0); zw(out,0); zw(out,0); zw(out,0x21); zd(out,e->crc); zd(out,size); zd(out,size); zw(out,(unsigned)strlen(e->name)); zw(out,0); zname(out,e->name);
-        while((n=fread(buf,1,sizeof buf,in))!=0) REQUIRE(fwrite(buf,1,n,out)==n);
-        REQUIRE(!ferror(in)); fclose(in); REQUIRE(zpos(out)-e->offset==30+strlen(e->name)+size);
-    }
-    central=zpos(out);
-    for(i=0;i<count;i++) {
-        ZipEntry *e=&entries[i]; zd(out,UINT32_C(0x02014b50)); zw(out,20); zw(out,20); zw(out,0); zw(out,0); zw(out,0); zw(out,0x21); zd(out,e->crc); zd(out,e->size); zd(out,e->size);
-        zw(out,(unsigned)strlen(e->name)); zw(out,0); zw(out,0); zw(out,0); zw(out,0); zd(out,0); zd(out,e->offset); zname(out,e->name);
-    }
-    end=zpos(out); zd(out,UINT32_C(0x06054b50)); zw(out,0); zw(out,0); zw(out,count); zw(out,count); zd(out,end-central); zd(out,central); zw(out,0); REQUIRE(!fclose(out));
 }
 int main(int argc,char **argv) {
     if(argc==9 && !strcmp(argv[1],"emit")) emit((const char **)argv+2);
     else if(argc==6 && !strcmp(argv[1],"audit")) audit((const char **)argv+2);
-    else if(argc>=4 && !strcmp(argv[1],"collect")) collect(argc,argv);
-    else fail("usage: ne emit code data symbols menu icon glyph output | ne audit executable icon menu glyph | ne collect output.zip files...");
+    else fail("usage: ne emit code data symbols menu icon glyph output | ne audit executable icon menu glyph");
     return 0;
 }

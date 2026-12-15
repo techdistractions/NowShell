@@ -18,8 +18,5 @@ popd
 exit /b %RC%
 :missing
 echo GNU Make not found. Set NS_MSYS2 to your MSYS2 root or NS_MAKE to make.exe.
-if not exist BUILD mkdir BUILD
->BUILD\LAUNCH_ERROR.TXT echo GNU Make not found. Build NOT RUN.
-powershell -NoProfile -Command "Compress-Archive -LiteralPath 'BUILD\LAUNCH_ERROR.TXT' -DestinationPath 'OUTPUT.ZIP' -Force"
 popd
 exit /b 1
