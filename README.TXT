@@ -1,8 +1,8 @@
-NOWSHELL 0.0.104 (b104)
+NOWSHELL 0.0.127 (b127 P1)
 =======================
 A 4 KiB file manager and replacement desktop shell for Microsoft Windows
 1.01, 2.03 and 3.0 real mode. Designed for 8086/8088 PCs and floppy disks.
-NOWSHL.EXE is 4,094 bytes. No external packer, decompressor or additional
+NOWSHL.EXE is 4,096 bytes. No external packer, decompressor or additional
 runtime DLL is required. Clipboard operations are keyboard-only in the
 editor. Read-only previews allow Copy only.
 
@@ -40,7 +40,7 @@ submits and Esc clears the box. File > Open opens the selected item.
 Use File > Copy, Move or Rename, then enter the requested destination
 or new name. Include a filename for a single-file Copy or Move.
 File > Mkdir creates a directory; Rmdir removes an empty directory.
-Delete and Rmdir request confirmation. File > Exit exits Windows.
+Delete and Rmdir request confirmation. File > Exit asks for confirmation.
 
 Ctrl+click a file or press Space on a selected file to toggle its tag.
 A '+' before the name identifies tagged files; the footer shows the
@@ -52,7 +52,8 @@ clears tags. Always check the tag count before confirming deletion.
 Keyboard: Enter opens, Backspace goes up, Home/End go to the first/last
 row, Delete deletes, F5 copies, and letters cycle matching entries.
 View > Refresh reloads the list; Details toggles file sizes; Filter..
-accepts a DOS wildcard such as *.TXT or *.*.
+accepts a DOS wildcard such as *.TXT or *.*. Select a configured filter
+from the View menu to apply it directly.
 
 Open TXT, LOG, CFG or INI files or choose Editor > Edit. Editor > Save
 saves the file, Next advances a read-only page, and Close returns to

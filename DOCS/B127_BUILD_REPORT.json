@@ -1,0 +1,32 @@
+{
+  "build": "b127 P1",
+  "packed_exe": 4096,
+  "decoded_payload": 4172,
+  "compressed_stream": 3205,
+  "bootstrap": 318,
+  "remaining_4096": 0,
+  "win200_bin": 351024,
+  "original_native_icon_and_menu_preserved": true,
+  "exit_prompt_preserved": true,
+  "relocation_simulations": 16,
+  "native_windows_test": "NOT RUN: emulator and complete WIN.COM / DOS fixture unavailable",
+  "source_basis": "byte-identical b127 decoded payload; lossless compression search and shared increment/return in bootstrap number reader",
+  "sha256": {
+    "NOWSHL.EXE": "4e74ccf459b8a47b71beb80ec8e408f648bffbb6bddad32114dd19cb2bcf1741",
+    "WIN200.BIN": "aace0db1280ff44187743a4bca4b9bcd738d46d108da05e650d01631b6f00c8e"
+  },
+  "previous_packed_exe": 4108,
+  "packed_bytes_recovered": 12,
+  "compressed_stream_bytes_recovered": 10,
+  "bootstrap_bytes_recovered": 2,
+  "decoded_code_and_data_identical_to_b127": true,
+  "banner": "b127 (packing revision, no payload/version change)",
+  "instruction_model": {
+    "real_mode_cases_passed": 4,
+    "instructions_per_case": 909154,
+    "protected_mode_rejection_cases_passed": 1,
+    "model_scope": "Disassembly-driven execution of actual emitted 8086 bootstrap, including relocated trampoline, four distinct import/register/flag seeds, code and DGROUP comparison, stack/register/flags restoration. Not native Windows."
+  },
+  "functional_evidence": "User confirmed b127 configured filters working; P1 decoded shell byte-identical. P1 requires native confirmation.",
+  "features_removed": []
+}
